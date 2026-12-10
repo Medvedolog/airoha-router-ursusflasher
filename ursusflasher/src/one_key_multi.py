@@ -306,12 +306,13 @@ def main(*, skip_full_backup: bool = False) -> int:
     _install_openwrt(st, family, already_authorized=already_authorized)
     ui.status(tr("ГОТОВО", "READY"), tr(f"Операция OpenWrt для {family.upper()} завершена и проверена.", f"The OpenWrt operation for {family.upper()} completed and was verified."))
     ui.note(tr(
-        "Автоматически перезагружать роутер не буду. КРАТКО нажмите RESET на устройстве (не удерживайте), чтобы загрузить установленную OpenWrt.",
-        "The router will not be rebooted automatically. Briefly press RESET on the device (do not hold it) to boot the installed OpenWrt.",
+        # WebFailsafe does not poll the Reset button; it is sampled only once by ursusdispatch at boot.
+        "Автоматически перезагружать роутер не буду. Нажмите «Перезагрузить» на странице UrsusBoot Recovery или выключите и включите питание, НЕ удерживая RESET, чтобы загрузить установленную OpenWrt.",
+        "The router will not be rebooted automatically. Click Reboot on the UrsusBoot Recovery page, or power-cycle the router WITHOUT holding RESET, to boot the installed OpenWrt.",
     ))
     ui.prompt(tr(
-        "После краткого нажатия RESET нажмите Enter для завершения ONE-KEY: ",
-        "After briefly pressing RESET, press Enter to finish ONE-KEY: ",
+        "После перезагрузки нажмите Enter для завершения ONE-KEY: ",
+        "After the reboot, press Enter to finish ONE-KEY: ",
     ))
     return 0
 
