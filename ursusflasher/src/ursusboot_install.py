@@ -428,23 +428,27 @@ def _ssh_find_fip_volume(host: str) -> dict | None:
         "[ \"$n\" = fip ] || continue; b=$(basename \"$p\"); "
         "t=$(cat \"$p/type\" 2>/dev/null || echo unknown); "
         "d=$(cat \"$p/data_bytes\" 2>/dev/null || echo 0); "
-        "echo FIPVOL=$b TYPE=$t DATA=$d; done"
+        "r=$(cat \"$p/reserved_ebs\" 2>/dev/null || echo 0); "
+        "u=$(cat \"$p/usable_eb_size\" 2>/dev/null || echo 0); "
+        "echo FIPVOL=$b TYPE=$t DATA=$d RESERVED=$r USABLE=$u; done"
     )
     _rc, out = pb.ssh_run(host, cmd, timeout=30, quiet=True, batch_mode=True)
-    hits = re.findall(r"FIPVOL=(ubi\d+_\d+)\s+TYPE=([^\s]+)\s+DATA=(\d+)", out)
+    hits = re.findall(r"FIPVOL=(ubi\d+_\d+)\s+TYPE=([^\s]+)\s+DATA=(\d+)\s+RESERVED=(\d+)\s+USABLE=(\d+)", out)
     if not hits:
         return None
     if len(hits) != 1:
         raise RuntimeError(f"multiple UBI volumes named fip: {hits}")
-    dev, typ, data = hits[0]
+    dev, typ, data, reserved, usable = hits[0]
     data_bytes = int(data)
+    capacity = int(reserved) * int(usable)
     if typ != "static":
         raise RuntimeError(f"UBI fip volume is {typ}, expected static")
-    # A static fip volume may report its current data size.  It must at least
-    # contain the exact FIP object that we are about to replace.
-    if data_bytes and data_bytes < EXPECTED_HYBRID_FIP_SIZE:
-        raise RuntimeError(f"UBI fip volume data_bytes too small: {data_bytes}")
-    return {"device": f"/dev/{dev}", "sysfs": dev, "type": typ, "data_bytes": data_bytes}
+    # data_bytes of a static volume is the size of the object currently stored
+    # (e.g. a smaller MedveFlasher/Vanilla FIP), not the volume capacity.
+    # ubiupdatevol is bounded by reserved_ebs * usable_eb_size.
+    if capacity < EXPECTED_HYBRID_FIP_SIZE:
+        raise RuntimeError(f"UBI fip volume capacity too small: {capacity} < {EXPECTED_HYBRID_FIP_SIZE}")
+    return {"device": f"/dev/{dev}", "sysfs": dev, "type": typ, "data_bytes": data_bytes, "capacity": capacity}
 
 
 def _ssh_mtd_table(host: str) -> list[dict]:
@@ -600,6 +604,81 @@ def _ssh_confirm_write(unattended: bool, description: str, backup: Path) -> bool
     return ui.prompt("Начать запись? [y/N]: ").strip().lower() in ("y", "yes", "д", "да")
 
 
+URSUS_BOOTCMD = "ursusdispatch"
+
+
+def _ssh_read_bootcmd(host: str) -> str | None:
+    """Return the saved U-Boot bootcmd, or None when fw_printenv is unavailable."""
+    _rc, out = pb.ssh_run(
+        host,
+        "command -v fw_printenv >/dev/null 2>&1 || { echo FWENV=MISSING; exit 0; }; "
+        "echo FWENV=OK; printf 'BOOTCMD='; fw_printenv -n bootcmd 2>/dev/null; echo",
+        timeout=60,
+        quiet=True,
+        batch_mode=True,
+    )
+    if "FWENV=OK" not in out:
+        return None
+    m = re.search(r"(?:^|\n)BOOTCMD=([^\r\n]*)", out)
+    return m.group(1).strip() if m else ""
+
+
+def _ssh_ensure_ursus_bootcmd(host: str, result: dict, *, ask: bool) -> None:
+    """Point a saved OpenWrt U-Boot env at UrsusBoot's dispatcher.
+
+    UrsusBoot shares the ubootenv/ubootenv2 volumes with OpenWrt U-Boot.  A
+    valid env left by a previous OpenWrt U-Boot (e.g. MedveFlasher Vanilla)
+    keeps `run check_buttons ; run boot_ubi`, so the boot-held Reset check in
+    ursusdispatch never runs and Recovery is unreachable.  Only bootcmd is
+    changed; ethaddr and other variables are kept.
+    """
+    current = _ssh_read_bootcmd(host)
+    if current is None:
+        result["env_bootcmd"] = {"status": "FW_ENV_TOOLS_MISSING"}
+        _status_line(pb.tr(
+            f"[ВНИМАНИЕ] fw_printenv недоступен; проверьте вручную, что bootcmd={URSUS_BOOTCMD}, иначе Reset не откроет Recovery.",
+            f"[WARNING] fw_printenv is unavailable; verify bootcmd={URSUS_BOOTCMD} manually, otherwise Reset will not open Recovery.",
+        ))
+        return
+    if current == URSUS_BOOTCMD:
+        result["env_bootcmd"] = {"status": "ALREADY_URSUSDISPATCH"}
+        return
+    result["env_bootcmd"] = {"status": "STALE", "before": current}
+    _status_line(pb.tr(
+        f"[ИНФО] В ubootenv сохранён чужой bootcmd: {current!r}. UrsusBoot загрузит его вместо {URSUS_BOOTCMD}, и Reset не откроет Recovery.",
+        f"[INFO] ubootenv holds a foreign bootcmd: {current!r}. UrsusBoot would run it instead of {URSUS_BOOTCMD}, so Reset would not open Recovery.",
+    ))
+    if ask:
+        answer = ui.prompt(pb.tr(
+            f"Записать bootcmd={URSUS_BOOTCMD} в ubootenv? [y/N]: ",
+            f"Write bootcmd={URSUS_BOOTCMD} to ubootenv? [y/N]: ",
+        )).strip().lower()
+        if answer not in ("y", "yes", "д", "да"):
+            result["env_bootcmd"]["status"] = "SKIPPED_BY_OPERATOR"
+            return
+    # Written twice so both redundant copies carry the new value.
+    _rc, out = pb.ssh_run(
+        host,
+        f"fw_setenv bootcmd {URSUS_BOOTCMD} && fw_setenv bootcmd {URSUS_BOOTCMD} && sync; "
+        "printf 'BOOTCMD='; fw_printenv -n bootcmd; echo",
+        timeout=60,
+        quiet=True,
+        batch_mode=True,
+    )
+    m = re.search(r"(?:^|\n)BOOTCMD=([^\r\n]*)", out)
+    if not m or m.group(1).strip() != URSUS_BOOTCMD:
+        result["env_bootcmd"]["status"] = "WRITE_FAILED"
+        raise RuntimeError(pb.tr(
+            f"UBI fip записан и сверен, но bootcmd не удалось изменить. Выполните в OpenWrt: fw_setenv bootcmd {URSUS_BOOTCMD}",
+            f"UBI fip is written and verified, but bootcmd could not be changed. Run in OpenWrt: fw_setenv bootcmd {URSUS_BOOTCMD}",
+        ))
+    result["env_bootcmd"]["status"] = "SET"
+    _status_line(pb.tr(
+        f"[ГОТОВО] bootcmd={URSUS_BOOTCMD} записан в ubootenv и сверен.",
+        f"[READY] bootcmd={URSUS_BOOTCMD} is written to ubootenv and verified.",
+    ))
+
+
 def run_install_ssh(*, host: str, hybrid: bytes, unattended: bool = False) -> int:
     """Install/restore persistent UrsusBoot from OpenWrt over root SSH.
 
@@ -636,10 +715,12 @@ def run_install_ssh(*, host: str, hybrid: bytes, unattended: bool = False) -> in
         if "UBIUPDATEVOL_OK" not in tools:
             raise RuntimeError("existing UBI fip volume found, but ubiupdatevol is unavailable")
         before = PRIVATE / f"fip-before-{run_stamp}.bin"
+        # Back up the whole stored object; its size may differ from the target FIP.
+        current_size = fipvol["data_bytes"] or EXPECTED_HYBRID_FIP_SIZE
         current = _ssh_read_binary(
             host,
-            f"dd if={shlex.quote(fipvol['device'])} bs=4096 count=123 2>/dev/null",
-            EXPECTED_HYBRID_FIP_SIZE,
+            f"cat {shlex.quote(fipvol['device'])} | head -c {current_size}",
+            current_size,
         )
         before.write_bytes(current)
         result["backend"] = "ubi_fip"
@@ -650,10 +731,20 @@ def run_install_ssh(*, host: str, hybrid: bytes, unattended: bool = False) -> in
         if current == hybrid:
             result["status"] = "ALREADY_EXACT"
             result["readback_sha256"] = target_sha
-            result["completed_at"] = stamp()
-            result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             _status_line("[ГОТОВО] Existing UBI fip already contains the exact target UrsusBoot; NAND write skipped.")
+            try:
+                _ssh_ensure_ursus_bootcmd(host, result, ask=not unattended)
+            finally:
+                result["completed_at"] = stamp()
+                result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             return 0
+        stale_bootcmd = _ssh_read_bootcmd(host)
+        env_note = ""
+        if stale_bootcmd is not None and stale_bootcmd != URSUS_BOOTCMD:
+            env_note = pb.tr(
+                f" После сверки fip в ubootenv будет записан bootcmd={URSUS_BOOTCMD} (сейчас: {stale_bootcmd!r}).",
+                f" After the fip readback, bootcmd={URSUS_BOOTCMD} is written to ubootenv (now: {stale_bootcmd!r}).",
+            )
         remote = "/tmp/ursusboot-target.fip"
         temp = PRIVATE / f"target-{run_stamp}.fip"
         temp.write_bytes(hybrid)
@@ -661,7 +752,7 @@ def run_install_ssh(*, host: str, hybrid: bytes, unattended: bool = False) -> in
         _rc, check = pb.ssh_run(host, f"wc -c < {remote}; sha256sum {remote}", timeout=60, quiet=True, batch_mode=True)
         if str(EXPECTED_HYBRID_FIP_SIZE) not in check or target_sha not in check.lower():
             raise RuntimeError("remote target UrsusBoot FIP transfer verification failed")
-        if not _ssh_confirm_write(unattended, f"Обновляется только {fipvol['device']} (UBI volume fip), {EXPECTED_HYBRID_FIP_SIZE} байт.", before):
+        if not _ssh_confirm_write(unattended, f"Обновляется только {fipvol['device']} (UBI volume fip), {EXPECTED_HYBRID_FIP_SIZE} байт." + env_note, before):
             result["status"] = "CANCELLED_BEFORE_WRITE"
             result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             return 2
@@ -686,9 +777,13 @@ def run_install_ssh(*, host: str, hybrid: bytes, unattended: bool = False) -> in
             raise RuntimeError("UBI FIP full readback SHA256 mismatch; do not reboot")
         result["readback_sha256"] = target_sha
         result["status"] = "WRITE_AND_READBACK_PASS"
-        result["completed_at"] = stamp()
-        result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         _status_line(f"[ГОТОВО] UBI fip записан и полностью сверен: {target_sha}")
+        try:
+            # The single write confirmation above already covered this env change.
+            _ssh_ensure_ursus_bootcmd(host, result, ask=False)
+        finally:
+            result["completed_at"] = stamp()
+            result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return 0
 
     # UBI may be absent or broken.  Resolve the physical boot target by MTD
