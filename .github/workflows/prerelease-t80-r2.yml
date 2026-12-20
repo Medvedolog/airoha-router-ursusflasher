@@ -1,0 +1,31 @@
+name: T80 R2 test27 prerelease
+on:
+  push:
+    branches: [prerelease/t80-md-mf-r2-test27]
+    paths: ['release/t80-r2/assemble.py']
+permissions:
+  contents: write
+concurrency: t80-r2-test27-publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested archive
+        run: |
+          set -euo pipefail
+          python3 release/t80-r2/assemble.py
+          echo '73f3bbe81f231d1682ecdd683ac053c0267045c68e76f5f0f07eef0387da2b39  Ursus-T80-MD-MF-R2-test27.zip' > Ursus-T80-MD-MF-R2-test27.zip.sha256
+          sha256sum -c Ursus-T80-MD-MF-R2-test27.zip.sha256
+          unzip -q Ursus-T80-MD-MF-R2-test27.zip -d "$RUNNER_TEMP/kit"
+          (cd "$RUNNER_TEMP/kit" && sha256sum -c SHA256SUMS)
+      - name: Publish as prerelease only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.2.80-r2-test27 Ursus-T80-MD-MF-R2-test27.zip Ursus-T80-MD-MF-R2-test27.zip.sha256 \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Ursus T80 R2 · Nokia XG-040G-MD / MF · UrsidoRescue test.27 · Нужны тесты" \
+            --notes-file release/t80-r2/NOTES_RU.md
