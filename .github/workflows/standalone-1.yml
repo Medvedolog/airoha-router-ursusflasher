@@ -1,0 +1,54 @@
+name: Standalone v0.2.80-r2-test27 prerelease
+on:
+  push:
+    branches: [prerelease/v0.2.80-r2-test27-standalone]
+    paths: ['.github/workflows/standalone-1.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish v0.2.80-r2-test27
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          tag='v0.2.80-r2-test27'
+          target='e15835b7de1508facb0694d406169e59df1d610e'
+          title='UrsusFlasher 0.2.80-dev R2 · T80 · Nokia XG-040G-MD / MF · Нужны тесты'
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **Скачайте UrsusFlasher-0.2.80-dev-R2.zip.** Это самостоятельный комплект прошивальщика с прошивками и нужными загрузочными файлами. Распакуйте в новую папку. Нужен Python 3.
+          
+          ## Что исправили
+          
+          - Для UART-бэкапа MD добавлен RAM-образ backup-r1 с отдельным BusyBox. Теперь доступны проверка `--list`, `dd`, `gzip`, `sha256sum`, `ifconfig` и отправка по TFTP. В прежнем образе отсутствие `--list` могло вызвать ошибочное сообщение о недоступности `dd`.
+          - Синхронизированы профили с [UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80) для обеих плат. Проверяется соответствие RAM FIP манифесту. По умолчанию для постоянного обновления MD предлагается T80 с сохранением BL2. Специальные аварийные режимы сохранены.
+          
+          ## Что проверить без записи
+          
+          1. **MD и MF**. На рабочем стоке по Ethernet проверьте обнаружение, веб-авторизацию и штатное резервное копирование. Укажите ОС компьютера и был ли выполнен полный заводской сброс. Сброс удаляет настройки. Остановитесь до прошивки.
+          2. **Только MD**. START_EXPERT → 7, UART 3,3 В без VCC и Ethernet. Проверьте запуск backup-r1, BusyBox, передачу по TFTP, сверку хешей и возобновление копирования. Образ backup-r1 предназначен только для RAM. Записывать его в NAND нельзя.
+          
+          Передача синтетических блоков и возобновление проверены в QEMU с локальным TFTP. **Нужны тесты на реальных MD и MF.** Перед любой записью сохраните и проверьте резервную копию своего устройства. Не используйте чужой полный дамп. Ошибка при записи BL2 или FIP может привести к потере загрузки.
+          
+          Сообщите результат в Issues этого репозитория. Укажите модель, NAND, версию стока или разметку и последний успешный шаг. Удалите из логов пароли, токены, MAC, серийные номера и данные ONT. Дампы не публикуйте.
+          
+          ## Дополнительно
+          
+          Для совместимости сохранён общий архив Ursus-T80-MD-MF-R2-test27.zip с патчами, QA, загрузчиками и [UrsidoRescue test.27](https://github.com/Medvedolog/airoha-ursidorescue/releases/tag/v0.2.1-test.27-t80). В Rescue исправлен ранний старт второго этапа XMODEM. Режим TOTAL стирает UBI. Для диагностики он не нужен. Скачивать оба архива не требуется.
+          NOTES
+          bundle=Ursus-T80-MD-MF-R2-test27.zip
+          dir=UrsusFlasher-0.2.80-dev-R2
+          gh release download "$tag" -p "$bundle"
+          echo "73f3bbe81f231d1682ecdd683ac053c0267045c68e76f5f0f07eef0387da2b39  $bundle" | sha256sum -c -
+          unzip -q "$bundle" "$dir/*"
+          (cd "$dir" && sha256sum -c SHA256SUMS)
+          zip -qr -1 "$dir.zip" "$dir"
+          unzip -tq "$dir.zip"
+          sha256sum "$dir.zip" > "$dir.zip.sha256"
+          gh release upload "$tag" "$dir.zip" "$dir.zip.sha256"
+          gh release edit "$tag" --prerelease --latest=false --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          gh api "repos/$GH_REPO/releases/tags/$tag" --jq '{prerelease:.prerelease,url:.html_url,title:.name,assets:[.assets[]|{name,size,digest}]}'
