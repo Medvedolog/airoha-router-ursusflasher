@@ -29,3 +29,4 @@ jobs:
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Ursus T80 R2 · Nokia XG-040G-MD / MF · UrsidoRescue test.27 · Нужны тесты" \
             --notes-file release/t80-r2/NOTES_RU.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.80-r2-test27" --jq '{prerelease:.prerelease,url:.html_url,assets:[.assets[]|{name,size,digest}]}'
