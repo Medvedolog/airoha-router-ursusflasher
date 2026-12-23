@@ -1,6 +1,6 @@
-# UrsusFlasher 0.2.71 / UrsusBoot t71 — 操作说明
+# UrsusFlasher 0.2.80-dev R2 / UrsusBoot t80 — 操作说明
 
-适用 Nokia XG-040G-MD / AN7581 与 XG-040G-MF / AN7583。当前 PUBLIC TEST 为 UrsusFlasher 0.2.71，搭配固定的 UrsusBoot t71；最新预发布版见 [Releases](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)。UrsusFlasher 需要 **Python 3.12+**，无需安装 `pip` 包。
+适用 Nokia XG-040G-MD / AN7581 与 XG-040G-MF / AN7583。当前 PUBLIC TEST 为 [UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)，搭配固定的 [UrsusBoot t80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80)。已收到 MD 原厂安装成功报告，但准确的 R2 版本及完整日志尚未独立验证；MF 和破坏性恢复仍为 HW_PENDING。UrsusFlasher 需要 **Python 3.12+**，无需安装 `pip` 包。
 
 [中文 README](README_ZH.md) · [English instructions](INSTRUCTIONS_EN.md) · [Русская инструкция](INSTRUCTIONS_RU.md)
 
@@ -18,7 +18,7 @@ USB-UART 恢复使用 **3.3 V** 转接器，仅连接 TX、RX、GND；**不要�
 
 Windows 运行 `START_ONECLICK.cmd`；Linux/macOS 运行 `./START_ONECLICK.sh`。程序先检测设备状态，再选择通道。
 
-**ONE-CLICK 始终安装 UBI 布局**，不会让用户选择原厂布局。若确需原厂布局，可在 EXPERT 第 3 项选用工具包内的 `fw/openwrt-airoha-an7581-nokia_xg-040g-md-squashfs-sysupgrade.bin`，或在 UrsusBoot Recovery 网页上传同一镜像并选择“安装到原厂布局”。第 3 项识别 `.bin` / `.itb` 的镜像类别。从原厂 Nokia 可安装原厂布局，但**已安装的 OpenWrt UBI 不能反向迁移到原厂布局**；程序会在写入前拒绝。
+**ONE-CLICK 始终安装规范 UBI 布局。** 自 T80 起，EXPERT 和 UrsusBoot Recovery 也**禁止新装或更新 OpenWrt 原厂分区布局**，因为 `u-boot-env` 与持久 UrsusBoot 的尾部共用 NAND 擦除块，可能破坏引导程序。已经存在的 `OPENWRT_STOCK_LAYOUT` 只能用于备份、诊断、恢复或迁移到 `OPENWRT_UBI`。
 
 ### Nokia 原厂系统
 

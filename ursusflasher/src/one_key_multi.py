@@ -28,8 +28,8 @@ probe_http_identity = md_one_key.probe_http_identity
 HOST = os.environ.get("NOKIA_ROUTER_IP", "192.168.1.1").strip() or "192.168.1.1"
 import ursusboot_release  # noqa: E402
 
-MD_TARGET = ursusboot_release.version("md", "0.1.0-alpha5-UBIUX1-TEST61")
-MF_TARGET = ursusboot_release.version("mf", "0.1.0-TEST62")
+MD_TARGET = ursusboot_release.version("md", "0.1.0-alpha5-t80")
+MF_TARGET = ursusboot_release.version("mf", "0.1.0-alpha5-t80")
 
 
 def _root() -> Path:
@@ -131,11 +131,29 @@ def _probe(*, interactive_ssh: bool = False) -> ds.DeviceState:
     return state
 
 
-def _wait_recovery() -> dict:
+def _manual_sysupgrade_relpath(family: str) -> str:
+    profile = _manifest()["profiles"].get(family) or {}
+    hits = [x for x in profile.get("files", []) if x.get("role") == "OPENWRT_UBI_SYSUPGRADE"]
+    if len(hits) != 1:
+        return "fw/"
+    return str(hits[0].get("path") or "fw/")
+
+
+def _wait_recovery(family: str) -> dict:
     st = md_one_key.wait_ursus(HOST, 75)
     if st:
+        pb._write_session_only(
+            f"[RECOVERY_HANDOFF] host={HOST} attempts=1 result=CONNECTED family={family.upper()}"
+        )
         return st
-    return md_one_key.wait_for_manual_recovery()
+    pb._write_session_only(
+        f"[RECOVERY_HANDOFF] host={HOST} attempt=1 result=TIMEOUT family={family.upper()} "
+        "bootloader_write=VERIFIED openwrt_write_started=0"
+    )
+    return md_one_key.wait_for_manual_recovery(
+        family=family,
+        manual_firmware=_manual_sysupgrade_relpath(family),
+    )
 
 
 def _family_from_ursus(st: dict) -> str:
@@ -197,7 +215,7 @@ def _install_bootloader(state: ds.DeviceState, family: str, skip_full_backup: bo
         )
         if rc:
             raise RuntimeError(f"MF UrsusBoot install returned rc={rc}")
-    return _wait_recovery()
+    return _wait_recovery(family)
 
 
 def mf_runtime_mode(st: dict) -> str:

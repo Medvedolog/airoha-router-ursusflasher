@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import base64
+import hashlib
 import http.client
 import json
 import os
+import select
+import socket
+import struct
+import sys
+import threading
 import time
 import urllib.parse
 from pathlib import Path
@@ -87,6 +94,170 @@ def console(host: str, command: str, *, timeout: float = 360.0) -> str:
     if not 200 <= code < 300:
         raise UrsusWebError(f'console command failed HTTP {code}: {text[-1200:]}')
     return text
+
+
+_WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+_WS_PROTOCOL = 'ursusboot-console-v1'
+_WS_HELLO = b'URSUS_WS_HELLO protocol=1 product=UrsusBoot transport=live-stdio'
+
+
+class UrsusLiveConsole:
+    """Minimal RFC6455 client for the UrsusBoot live stdio transport.
+
+    No third-party WebSocket dependency is required.  The connection is
+    identified by the RFC accept hash, a pinned subprotocol and the first
+    machine-readable UrsusBoot hello frame.
+    """
+
+    def __init__(self, sock: socket.socket, pending: bytes = b''):
+        self.sock = sock
+        self.pending = bytearray(pending)
+        self._send_lock = threading.Lock()
+        self.closed = False
+
+    @classmethod
+    def connect(cls, host: str, *, timeout: float = 8.0, port: int = 80) -> tuple['UrsusLiveConsole', bytes]:
+        key = base64.b64encode(os.urandom(16)).decode('ascii')
+        sock = socket.create_connection((host, port), timeout=timeout)
+        try:
+            request = (
+                f'GET /ws/console HTTP/1.1\r\n'
+                f'Host: {host if port == 80 else f"{host}:{port}"}\r\n'
+                'Upgrade: websocket\r\n'
+                'Connection: Upgrade\r\n'
+                f'Sec-WebSocket-Key: {key}\r\n'
+                'Sec-WebSocket-Version: 13\r\n'
+                f'Sec-WebSocket-Protocol: {_WS_PROTOCOL}\r\n'
+                '\r\n'
+            ).encode('ascii')
+            sock.sendall(request)
+
+            buf = bytearray()
+            while b'\r\n\r\n' not in buf:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    raise UrsusWebError('live console closed during WebSocket handshake')
+                buf.extend(chunk)
+                if len(buf) > 16384:
+                    raise UrsusWebError('live console WebSocket handshake headers are too large')
+            head, pending = bytes(buf).split(b'\r\n\r\n', 1)
+            lines = head.decode('iso-8859-1').split('\r\n')
+            if not lines or ' 101 ' not in f' {lines[0]} ':
+                raise UrsusWebError(f'live console WebSocket upgrade failed: {lines[0] if lines else head!r}')
+            headers: dict[str, str] = {}
+            for line in lines[1:]:
+                if ':' in line:
+                    k, v = line.split(':', 1)
+                    headers[k.strip().lower()] = v.strip()
+
+            expected = base64.b64encode(
+                hashlib.sha1((key + _WS_GUID).encode('ascii')).digest()
+            ).decode('ascii')
+            if headers.get('sec-websocket-accept') != expected:
+                raise UrsusWebError('live console WebSocket accept hash mismatch')
+            if headers.get('sec-websocket-protocol') != _WS_PROTOCOL:
+                raise UrsusWebError(
+                    f'live console protocol mismatch: {headers.get("sec-websocket-protocol")!r}'
+                )
+            ws = cls(sock, pending)
+            sock.settimeout(None)
+            hello = ws.recv_message()
+            if not hello.startswith(_WS_HELLO):
+                ws.close()
+                raise UrsusWebError(f'live console UrsusBoot hello mismatch: {hello[:160]!r}')
+            _session_log(f'[URSUS_WS_CONNECTED] host={host} protocol={_WS_PROTOCOL}')
+            return ws, hello
+        except Exception:
+            try:
+                sock.close()
+            except Exception:
+                pass
+            raise
+
+    def _recv_exact(self, n: int) -> bytes:
+        out = bytearray()
+        if self.pending:
+            take = min(n, len(self.pending))
+            out.extend(self.pending[:take])
+            del self.pending[:take]
+        while len(out) < n:
+            chunk = self.sock.recv(n - len(out))
+            if not chunk:
+                self.closed = True
+                raise EOFError('UrsusBoot live console disconnected')
+            out.extend(chunk)
+        return bytes(out)
+
+    def _send_frame(self, opcode: int, payload: bytes = b'') -> None:
+        if self.closed:
+            raise EOFError('UrsusBoot live console is closed')
+        if len(payload) > 0x7fffffff:
+            raise ValueError('WebSocket frame too large')
+        mask = os.urandom(4)
+        first = 0x80 | (opcode & 0x0f)
+        n = len(payload)
+        if n <= 125:
+            header = bytes((first, 0x80 | n))
+        elif n <= 0xffff:
+            header = bytes((first, 0x80 | 126)) + struct.pack('!H', n)
+        else:
+            header = bytes((first, 0x80 | 127)) + struct.pack('!Q', n)
+        masked = bytes(ch ^ mask[i & 3] for i, ch in enumerate(payload))
+        with self._send_lock:
+            self.sock.sendall(header + mask + masked)
+
+    def send(self, payload: bytes) -> None:
+        self._send_frame(0x2, payload)
+
+    def recv_message(self) -> bytes:
+        while True:
+            h = self._recv_exact(2)
+            fin = bool(h[0] & 0x80)
+            opcode = h[0] & 0x0f
+            masked = bool(h[1] & 0x80)
+            n = h[1] & 0x7f
+            if h[0] & 0x70 or not fin:
+                raise UrsusWebError('unsupported fragmented/reserved WebSocket frame')
+            if masked:
+                raise UrsusWebError('server sent an invalid masked WebSocket frame')
+            if n == 126:
+                n = struct.unpack('!H', self._recv_exact(2))[0]
+            elif n == 127:
+                n = struct.unpack('!Q', self._recv_exact(8))[0]
+            if n > 1 << 20:
+                raise UrsusWebError(f'live console frame too large: {n}')
+            payload = self._recv_exact(n)
+            if opcode in (0x1, 0x2):
+                return payload
+            if opcode == 0x8:
+                self.closed = True
+                raise EOFError('UrsusBoot live console closed')
+            if opcode == 0x9:
+                self._send_frame(0xA, payload)
+                continue
+            if opcode == 0xA:
+                continue
+            raise UrsusWebError(f'unsupported WebSocket opcode {opcode}')
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        try:
+            self._send_frame(0x8, struct.pack('!H', 1000))
+        except Exception:
+            pass
+        self.closed = True
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        self.sock.close()
+
+
+def live_console(host: str) -> None:
+    """UrsidoRescue-style terminal over the pinned UrsusBoot WebSocket."""
+    from ursus_ws_terminal import live_console as run_terminal
+    run_terminal(host)
 
 
 def _text(host: str, path: str, *, timeout: float = 10.0) -> str:
@@ -599,12 +770,10 @@ def update_firmware(host: str, image: Path, *, confirm=True, preloader: Path | N
             else:
                 raise UrsusWebError(f'unsupported current layout for UBI sysupgrade: {layout}')
         elif image_type == 'OPENWRT_NONUBI_SYSUPGRADE':
-            if layout not in ('STOCK', 'OPENWRT_STOCK_LAYOUT'):
-                raise UrsusWebError(f'one-way policy: non-UBI sysupgrade is forbidden on {layout}')
-            if not st.get('stock_layout_install_available'):
-                raise UrsusWebError('validated non-UBI sysupgrade is not available for current layout')
-            endpoint, phrase, header = '/api/install-openwrt-stock-layout', 'FLASH', 'INSTALL-OPENWRT-STOCK-LAYOUT'
-            print(terms.tr('[ИНФО] Выбрана установка или обновление OpenWrt в заводской разметке.', '[INFO] OpenWrt install/update in factory layout selected.'))
+            raise UrsusWebError(
+                'stock-layout OpenWrt target retired on Nokia MD/MF; '
+                'non-UBI image is diagnostic-only, use OPENWRT_UBI migration/update'
+            )
         else:
             raise UrsusWebError(f'unsupported Main-channel image class: {image_type}')
 

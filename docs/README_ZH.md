@@ -9,11 +9,11 @@
 **Airoha AN7581 / AN7583 · 256 MiB SPI-NAND · UrsusBoot · OpenWrt**
 
 [![UrsusFlasher latest prerelease](https://img.shields.io/github/v/release/Medvedolog/airoha-router-ursusflasher?include_prereleases&label=UrsusFlasher&color=6f4b2f)](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)
-[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t71-b36b32)](https://github.com/Medvedolog/airoha-ursusboot)
+[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t80-b36b32)](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80)
 ![Target](https://img.shields.io/badge/Nokia-XG--040G--MD_%2F_XG--040G--MF-555)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-UnameOne_Edition-00a4ef)
 
-**[📦 下载最新 PUBLIC TEST（发布页最上方的预发布版）](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)** · [操作说明](INSTRUCTIONS_ZH.md) · [英文更新记录](CHANGELOG_EN.md) · [紧急恢复说明（俄语）](EMERGENCY_URSUSBOOT_RU.md)
+**[📦 最新公开测试版：UrsusFlasher R2 / test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)** · [操作说明](INSTRUCTIONS_ZH.md) · [英文更新记录](CHANGELOG_EN.md) · [紧急恢复说明（俄语）](EMERGENCY_URSUSBOOT_RU.md)
 
 🇷🇺 [Русский](../README.md) · 🇬🇧 [English](README_EN.md)
 
@@ -45,16 +45,18 @@
 
 ## 当前开发状态
 
-当前已发布的 PUBLIC TEST 是 **UrsusFlasher 0.2.71**，为 MD 和 MF 固定搭配 **UrsusBoot `0.1.0-alpha5-t71`**。UrsusBoot t68–t71 改进了 UBI 迁移后的 WebFailsafe 诊断，可通过“恢复 UrsusBoot”修复缺失或损坏的 UBI `fip`（保留 `fip.old`），并提供 MF 的规范 `ursusboot-update.fip`。
+当前已发布的 PUBLIC TEST 是 **UrsusFlasher 0.2.80-dev R2 / test27**，为 MD 与 MF 固定搭配 **UrsusBoot `0.1.0-alpha5-t80`**（源码提交 `e27da4f7`）。T80 不再允许把 OpenWrt 原厂分区布局作为持久安装/更新目标；已有该布局仍可用于备份、诊断以及迁移到 UBI。R2 为 MD UART 备份添加单独的 RAM backup-r1/BusyBox。
 
 从 0.2.67 起，Nokia 原厂系统上需要 UID 0 权限的**安装**流程，在服务账户不可用时可通过原厂 Web UI 启用 FTP 后重试；**只读备份不会因此启用服务**。版本徽章取自最新 GitHub 预发布版；具体包和校验和以[发布页](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)为准。
 
 > [!IMPORTANT]
-> **0.2.71 / t71 的实机状态：** XG-040G-MD 完成了 ONE-KEY 保留 UrsusBoot 的路线，以及 Nokia STOCK → UrsusBoot → OpenWrt UBI → Vanilla U-Boot 的完整 ONE-KEY Vanilla 路线，并保留原厂 MAC。MF 对应路线在 t66 完成。t69–t71 的 UBI `fip` 修复路径**仍未实机验证**。MD/MF 实机测试请参阅 [TEST64 checklist（俄语）](TEST64_TEST_RU.md)，出错时保留完整日志。CI/构建通过不能替代实机验收。
+> **T80 / R2-test27 实机状态：** 已收到用户关于 Nokia XG-040G-MD 原厂固件经 T80 安装成功的报告，但尚未独立核查完整日志、NAND 类型与是否使用准确的 R2/test27 包，因此**不标记为已完成的 HW PASS**。MF、UART backup-r1 和破坏性恢复仍需单独验证。旧版 T71 的实机结果不能直接作为 T80 的验收依据。
 
 历史 TEST59/TEST60 因版本身份可能误报而被撤回，不应作为新硬件测试的依据。
 
 ---
+
+> **刷写前，请将电脑有线网卡的 IPv4 地址手动设置为 `192.168.1.254`，子网掩码设为 `255.255.255.0`（`/24`）。** 路由器地址为 `192.168.1.1`。UrsusBoot 不提供 DHCP 地址分配；如果电脑仍设为自动获取地址，可能无法连接恢复界面或传输镜像。
 
 ## UrsusBoot 从何而来
 
@@ -126,9 +128,6 @@ UART 控制台使用熟悉的 U-Boot 命令；WebFailsafe 的“U-Boot 控制台
 | EXPERT 手动操作 | `START_EXPERT.cmd` | `./START_EXPERT.sh` |
 
 需要 **Python 3.12+** 和网线，不需要额外 `pip` 包。只想安装 OpenWrt 就选 **ONE-CLICK**；只安装引导程序、备份或诊断则用 **EXPERT**。
-
-> [!IMPORTANT]
-> **刷写前，请将电脑有线网卡的 IPv4 地址手动设置为 `192.168.1.254`，子网掩码设为 `255.255.255.0`（`/24`）。** 路由器地址为 `192.168.1.1`。UrsusBoot 不提供 DHCP 地址分配；如果电脑仍设为自动获取地址，可能无法连接恢复界面或传输镜像。
 
 > [!IMPORTANT]
 > 操作前关闭电脑上的 VPN、Wi-Fi 和其他 Ethernet 接口，只保留连接路由器的网卡。其他活动路由可能抢占 `192.168.1.1`，也可能干扰 Nokia Stock、UrsusBoot Recovery 和 OpenWrt 间的切换。
