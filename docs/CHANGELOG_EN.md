@@ -1,3 +1,12 @@
+# 0.2.80-dev R2 / test27 — UrsusBoot T80 (20 December 2026)
+
+- **RELEASE / CI PASS.** [UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27) is the latest public test. The complete `Ursus-T80-MD-MF-R2-test27.zip` and standalone `UrsusFlasher-0.2.80-dev-R2.zip` contain the required MD/MF payloads. Python 3.12+ is needed on the host; no pip packages are required.
+- **Pinned source.** `config/URSUSBOOT_PIN.json` points to [UrsusBoot 0.1.0-alpha5-t80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80) commit `e27da4f7dac5d93af26b44ae4b0d60acea2aae74` for both MD and MF. The nested `ursusboot/VERSION` value `TEST61` describes an historical embedded source snapshot, **not** the production T80 pin.
+- **T80 storage policy.** OpenWrt stock-layout is no longer an installation/update write target with persistent UrsusBoot because `u-boot-env` shares a bootloader eraseblock. Existing stock-layout OpenWrt remains a source for backup, diagnostics, recovery and migration to canonical UBI. ONE-CLICK installs UBI.
+- **R2, Nokia MD only.** Standalone RAM `backup-r1` with BusyBox for UART backup fixes a false missing-`dd` diagnosis triggered by lack of `--list`. QEMU/local TFTP synthetic transfer/resume passed; this is **not** physical hardware acceptance.
+- **Hardware reports received by 2026-12-23:** operators report successful T80 installations from factory firmware on Nokia XG-040G-MD. Exact ZIP revision and complete serial/install logs are pending review; status is **USER-REPORTED SUCCESS / HW EVIDENCE PENDING**, not confirmed `HW PASS` for this R2/test27 artifact. MF, backup-r1, BootROM and destructive rescue require separate hardware validation.
+- **Links:** [R2/test27 download](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27), [UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80), [EN instructions](INSTRUCTIONS_EN.md), [RU changelog](CHANGELOG_RU.md). A RAM recovery FIP must not be written to persistent NAND.
+
 # Development checkpoint — XG140 NATIVE1 / stock access RE (2026-09-14)
 
 - Added a dedicated XG-140G-MD development path on `feature/xg140-ursusboot-ram-recovery`; `main` and the published MD/MF production contract are unchanged.

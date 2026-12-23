@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE))
 import board_profiles as bp
 import device_state as ds
 import expert as base
+import fip_choice
 import mf_backup_compat
 import mf_persistent
 import mf_runtime_install
@@ -103,8 +104,26 @@ def _mf_update_from_recovery(host: str) -> None:
     soc = str(st.get("soc") or "")
     if "XG-040G-MF" not in board or "AN7583" not in soc:
         raise RuntimeError(f"Recovery is not positively identified as MF/AN7583: board={board!r} soc={soc!r}")
-    candidate = _mf_backup_candidate()
-    result = uw.update_bootloader(host, candidate, confirm=True)
+    installed = f"UrsusBoot {st.get('version')}" if st.get("version") else None
+    try:
+        choice = fip_choice.choose(
+            [fip_choice.Option(
+                "derived",
+                "Кандидат, собранный из mtd0 этого MF (рекомендуется)",
+                "Candidate built from this MF's own mtd0 (recommended)",
+                factory=_mf_backup_candidate, advisory=True,
+                note_ru="Файл будет собран после выбора: понадобится ваш mtd0 backup.",
+                note_en="The file is built after you choose it: your mtd0 backup is needed.")],
+            known=ursusboot_update._known_fips(), rejected=ursusboot_update._rejected_fips(),
+            expect_nt_offset=None,
+            context_ru=f"Сейчас: {installed}" if installed else "", context_en=f"Installed now: {installed}" if installed else "")
+    except fip_choice.Cancelled:
+        base.ui.status(tr("СТОП", "STOP"), tr("Отменено до записи. Постоянная память не изменялась.", "Cancelled before any write. Persistent storage was not modified."))
+        return
+    base.ui.rule(tr("ЧТО БУДЕТ ЗАПИСАНО", "WHAT WILL BE WRITTEN"), style="amber2")
+    for line in fip_choice.summary_lines(choice, installed=installed):
+        print(line)
+    result = uw.update_bootloader(host, choice.path, confirm=True)
     if not result.get("bootloader_update_complete"):
         raise RuntimeError("UrsusBoot did not report a completed bootloader update")
     base.ui.status(tr("ГОТОВО", "READY"), tr(
@@ -186,6 +205,46 @@ def _show_stock_slot_action() -> None:
         tr(
             "Nokia stock MD: выбрать MASTER/SLOT1 или SLAVE/SLOT2 через stock root Telnet либо USB-UART/U-Boot. Меняется только active; после записи выполняется полный readback.",
             "Nokia stock MD: select MASTER/SLOT1 or SLAVE/SLOT2 through stock root Telnet or USB-UART/U-Boot. Only active is changed; a full readback is performed after writing.",
+        ),
+        write_capable=True,
+        enabled=True,
+        reason="",
+    )
+
+
+def _run_live_console(host: str) -> None:
+    """Item 14: the same terminal over Ethernet (WebSocket) or over a COM port."""
+    base.ui.section(tr("Живая консоль: подключение", "Live console: connection"), style="amber2")
+    base.ui.menu_item(1, tr("Ethernet (WebSocket)", "Ethernet (WebSocket)"),
+                      tr("Как раньше: F2/F3/F5 — файлы, диагностика, NAND", "As before: F2/F3/F5 — files, diagnostics, NAND"))
+    base.ui.menu_item(2, tr("UART (COM-порт)", "UART (COM port)"),
+                      tr("Чистый терминал 115200 8N1; сеть не нужна, работает и с BootROM/U-Boot", "Plain 115200 8N1 terminal; no network needed, works with BootROM/U-Boot too"))
+    base.ui.menu_item(3, tr("BootROM → UrsusBoot в RAM → консоль по LAN", "BootROM → UrsusBoot in RAM → console over LAN"),
+                      tr("Если UrsusBoot не запускается: по UART грузим свежий UrsusBoot в память, дальше всё (F2/F3/F5) по Ethernet. NAND не пишется.",
+                         "If UrsusBoot does not start: load a current UrsusBoot into RAM over UART, then everything (F2/F3/F5) goes over Ethernet. NAND is not written."),
+                      tone="safe")
+    base.ui.menu_item(0, tr("Назад", "Back"))
+    while True:
+        choice = base.ui.prompt(tr("Подключение [1]: ", "Connection [1]: ")).strip() or "1"
+        if choice in ("0", "1", "2", "3"):
+            break
+    if choice == "1":
+        uw.live_console(host)
+    elif choice == "2":
+        import ursus_ws_terminal
+        ursus_ws_terminal.live_console_uart()
+    elif choice == "3":
+        import ursus_ram_console
+        ursus_ram_console.boot_to_lan(host=host)
+
+
+def _show_live_console_action() -> None:
+    base.ui.menu_item(
+        14,
+        tr("Живая консоль UrsusBoot (WebSocket)", "UrsusBoot live console (WebSocket)"),
+        tr(
+            "Консоль U-Boot по Ethernet (WebSocket) или по UART (COM). F2: HTTP или XMODEM в RAM; F3: TFTP RAM или диагностика на ПК; F4: строки/RAW; F5: NAND архив/восстановление (F2/F3/F5 — только по Ethernet). Ctrl-C прерывает команду на роутере (на пустом приглашении остановил бы WebFailsafe — нужен второй Ctrl-C), F10 выходит.",
+            "U-Boot console over Ethernet (WebSocket) or UART (COM). F2: HTTP or XMODEM to RAM; F3: TFTP RAM or diagnostics to PC; F4: line/RAW; F5: NAND backup/restore (F2/F3/F5 need Ethernet). Ctrl-C interrupts a running command (at the idle prompt it would stop WebFailsafe, so it needs a second press), F10 exits.",
         ),
         write_capable=True,
         enabled=True,
@@ -305,13 +364,14 @@ def main() -> int:
         for number in (10, 11, 12):
             detail_ru, detail_en = base._menu_detail(number, state, app)
             _show_action(number, app, detail_ru, detail_en)
+        _show_live_console_action()
 
         print()
         base.ui.menu_item(0, tr("Выход", "Exit"))
         base.ui.note(tr("! — операция может выполнять запись во flash-память (NAND)", "! — operation may modify flash/NAND"))
         base.ui.rule(style="amber")
 
-        c = base.ask_menu(13)
+        c = base.ask_menu(14)
         if c == "0":
             return 0
         number = int(c)
@@ -328,6 +388,10 @@ def main() -> int:
 
         if number == 13:
             base.run_action(stock_slot_uart.run, write_may_happen=True)
+            continue
+
+        if number == 14:
+            base.run_action(lambda: _run_live_console(host), write_may_happen=True)
             continue
 
         selected = app[number]

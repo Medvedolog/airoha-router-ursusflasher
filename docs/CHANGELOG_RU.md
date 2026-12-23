@@ -1,3 +1,12 @@
+# 0.2.80-dev R2 / test27 — T80, 20 декабря 2026
+
+- **RELEASE / CI PASS.** [UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27) — последняя опубликованная тестовая сборка. Полный `Ursus-T80-MD-MF-R2-test27.zip` и автономный `UrsusFlasher-0.2.80-dev-R2.zip` содержат необходимые файлы MD/MF. Python 3.12+ требуется на ПК, pip не нужен.
+- **Синхронизация загрузчика.** В `config/URSUSBOOT_PIN.json` закреплён [UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80), коммит `e27da4f7dac5d93af26b44ae4b0d60acea2aae74`, для MD и MF. Профили и FIP-проверки основаны на едином исходном коммите. `ursusboot/VERSION` = `TEST61` относится к историческому встроенному дереву, **не** к используемому production T80.
+- **Исправление T80.** Исключены новые записи OpenWrt в stock-layout: его raw `u-boot-env` использует тот же eraseblock, что хвост постоянного UrsusBoot. Существующая stock-layout OpenWrt — только источник резервного копирования/диагностики/восстановления/миграции в UBI. ONE-CLICK устанавливает OpenWrt UBI.
+- **R2 — только Nokia MD:** отдельный RAM-образ `backup-r1` с BusyBox для UART-резервирования; исправлена ложная диагностика отсутствующего `dd` из-за `--list`. Синтетическая передача и восстановление передачи проверены в QEMU/TFTP. Это не аппаратная проверка.
+- **По сообщениям оператора от 23.12.2026:** есть успешные установки T80 на заводскую Nokia XG-040G-MD. До проверки точной версии ZIP и полных журналов статус — **USER-REPORTED SUCCESS / HW EVIDENCE PENDING**, не окончательный `HW PASS` именно R2/test27. MF, backup-r1, BootROM и destructive recovery остаются без аппаратной приёмки текущего релиза.
+- **Ссылки:** [Скачать R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27); [UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80); [инструкция RU](INSTRUCTIONS_RU.md) / [EN](INSTRUCTIONS_EN.md); [English changelog](CHANGELOG_EN.md). Не используйте RAM FIP как постоянный загрузчик.
+
 # 0.2.71 PUBLIC TEST — UrsusBoot t71 для MD и MF
 
 - Закреплён **UrsusBoot `0.1.0-alpha5-t71`** (`96a2777e`) для XG-040G-MD и XG-040G-MF.

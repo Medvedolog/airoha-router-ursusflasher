@@ -53,3 +53,22 @@ jobs:
               importlib.import_module(name)
               print(f"IMPORT_OK {name}")
           PY
+      - name: UrsusBoot WebSocket console client selftest
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: ursusflasher/src
+        run: python3 ursusflasher/tools/selftest_ws_console.py
+      - name: UrsusBoot HTTP streaming backup client selftest
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: ursusflasher/src
+        run: python3 ursusflasher/tools/selftest_http_backup.py
+      - name: UrsusBoot FIP identification and chooser selftest
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: ursusflasher/src
+        run: |
+          NOKIA_LANG=ru python3 ursusflasher/tools/selftest_fip_choice.py
+          NOKIA_LANG=en python3 ursusflasher/tools/selftest_fip_choice.py
+          NOKIA_LANG=ru python3 ursusflasher/tools/selftest_ram_console.py
+          NOKIA_LANG=en python3 ursusflasher/tools/selftest_ram_console.py

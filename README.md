@@ -9,11 +9,11 @@
 **Airoha AN7581 / AN7583 · SPI-NAND 256 МиБ · UrsusBoot · OpenWrt**
 
 [![UrsusFlasher latest prerelease](https://img.shields.io/github/v/release/Medvedolog/airoha-router-ursusflasher?include_prereleases&label=UrsusFlasher&color=6f4b2f)](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)
-[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t71-b36b32)](https://github.com/Medvedolog/airoha-ursusboot/tree/96a2777e94c250a89d8b9f633e3cddd5b851c495)
+[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t80-b36b32)](https://github.com/Medvedolog/airoha-ursusboot/tree/e27da4f7dac5d93af26b44ae4b0d60acea2aae74)
 ![Target](https://img.shields.io/badge/Nokia-XG--040G--MD_%2F_XG--040G--MF-555)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-UnameOne_Edition-00a4ef)
 
-**[📦 Скачать последний PUBLIC TEST — верхний prerelease](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)** · [Инструкция](docs/INSTRUCTIONS_RU.md) · [Changelog](docs/CHANGELOG_RU.md) · [Аварийное восстановление](docs/EMERGENCY_URSUSBOOT_RU.md)
+**[📦 Последний тестовый релиз — UrsusFlasher 0.2.80-dev R2 / test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)** · [Инструкция](docs/INSTRUCTIONS_RU.md) · [Changelog](docs/CHANGELOG_RU.md) · [Аварийное восстановление](docs/EMERGENCY_URSUSBOOT_RU.md)
 
 🇬🇧 [Read this in English](docs/README_EN.md) · 🇨🇳 [中文版](docs/README_ZH.md)
 
@@ -43,10 +43,14 @@
 
 ## Текущий статус разработки
 
-Текущий опубликованный PUBLIC TEST — **UrsusFlasher 0.2.71** с закреплённым **UrsusBoot `0.1.0-alpha5-t71`** для MD и MF. UrsusBoot t68–t71: честная диагностика WebFailsafe после перехода на UBI, ремонт отсутствующего/битого UBI `fip` кнопкой «Восстановить UrsusBoot» (с сохранением `fip.old`), канонический `ursusboot-update.fip` для MF. С 0.2.67 также укреплён stock UID 0 bootstrap: установочные пути сами включают FTP через штатный Web UI, если без сервисного аккаунта root недоступен; read-only backup этого не делает. Значок версии вверху берётся автоматически из последнего GitHub prerelease, поэтому титульная страница не должна отставать от опубликованной сборки.
+Текущий опубликованный PUBLIC TEST — **UrsusFlasher 0.2.80-dev R2 / test27** с закреплённым **UrsusBoot `0.1.0-alpha5-t80`** для MD и MF. В T80 закрыт конфликт persistent UrsusBoot со stock-layout OpenWrt: новый stock-layout больше не является целью установки/обновления; существующий `OPENWRT_STOCK_LAYOUT` остаётся распознаваемым только как источник для backup/restore/diagnostics и миграции в OpenWrt UBI. ONE-KEY по-прежнему ведёт Nokia STOCK → persistent UrsusBoot → Recovery → OpenWrt UBI.
 
 > [!IMPORTANT]
-> **0.2.71 / t71 — аппаратная приёмка:** на XG-040G-MD пройден полный ONE-KEY Vanilla (Nokia STOCK → UrsusBoot → OpenWrt UBI → Vanilla U-Boot, заводской MAC сохранён) и ONE-KEY с UrsusBoot; на XG-040G-MF тот же маршрут пройден на t66. Ремонт UBI `fip` (t69–t71) на железе ещё не проверялся. Для аппаратных прогонов MD/MF используйте [TEST64 checklist](docs/TEST64_TEST_RU.md) и прикладывайте полный журнал при любой ошибке.
+> **T80 / R2-test27 — CI PASS; аппаратные результаты частичные.** Поступили сообщения об успешной установке T80 на заводскую Nokia XG-040G-MD. Точные версии архива, маркировка NAND и полные журналы ещё не сверены — статус **USER-REPORTED SUCCESS / HW EVIDENCE PENDING**, а не подтверждённый HW PASS для R2. Для MF, UART backup-r1 и аварийных процедур сохраняется статус **HW_PENDING** — необходимы отдельные испытания. Успехи предыдущих T71 не автоматически доказывают работу T80.
+
+> **Перед прошивкой задайте сетевому адаптеру ПК статический IPv4-адрес `192.168.1.254` и маску `255.255.255.0` (`/24`).** Роутер доступен по `192.168.1.1`. UrsusBoot не раздаёт адреса по DHCP: если оставить на ПК автоматическое получение адреса, соединение с Recovery и передача образа могут не заработать.
+
+**[Скачать UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)** · **[UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80)** · [Изменения RU](docs/CHANGELOG_RU.md) / [EN](docs/CHANGELOG_EN.md)
 
 ---
 
@@ -90,9 +94,6 @@
 | **Хочу залезть под капот (Руками)** | `START_EXPERT.cmd` | `./START_EXPERT.sh` |
 
 Вам нужен только Python 3.12+ и патч-корд.
-
-> [!IMPORTANT]
-> **Перед прошивкой задайте сетевому адаптеру ПК статический IPv4-адрес `192.168.1.254` и маску `255.255.255.0` (`/24`).** Роутер доступен по `192.168.1.1`. UrsusBoot не раздаёт адреса по DHCP: если оставить на ПК автоматическое получение адреса, соединение с Recovery и передача образа могут не заработать.
 
 > [!IMPORTANT]
 > **Перед запуском отключите на ПК все VPN, Wi-Fi и остальные Ethernet-интерфейсы.** Оставьте включённым только тот сетевой адаптер, который соединён с роутером. VPN-туннели и другие активные маршруты могут перехватить адрес `192.168.1.1` или помешать переключению между Nokia Stock, UrsusBoot Recovery и OpenWrt.

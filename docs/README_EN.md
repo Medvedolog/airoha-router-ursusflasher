@@ -9,11 +9,11 @@
 **Airoha AN7581 / AN7583 · 256 MiB SPI-NAND · UrsusBoot · OpenWrt**
 
 [![UrsusFlasher latest prerelease](https://img.shields.io/github/v/release/Medvedolog/airoha-router-ursusflasher?include_prereleases&label=UrsusFlasher&color=6f4b2f)](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)
-[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t71-b36b32)](https://github.com/Medvedolog/airoha-ursusboot/tree/96a2777e94c250a89d8b9f633e3cddd5b851c495)
+[![UrsusBoot](https://img.shields.io/badge/UrsusBoot-0.1.0--alpha5--t80-b36b32)](https://github.com/Medvedolog/airoha-ursusboot/tree/e27da4f7dac5d93af26b44ae4b0d60acea2aae74)
 ![Target](https://img.shields.io/badge/Nokia-XG--040G--MD_%2F_XG--040G--MF-555)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-UnameOne_Edition-00a4ef)
 
-**[📦 Download the latest PUBLIC TEST — top prerelease](https://github.com/Medvedolog/airoha-router-ursusflasher/releases)** · [instructions](INSTRUCTIONS_EN.md) · [changelog](CHANGELOG_EN.md) · [emergency recovery](EMERGENCY_URSUSBOOT_RU.md)
+**[📦 Latest PUBLIC TEST — UrsusFlasher 0.2.80-dev R2 / test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)** · [instructions](INSTRUCTIONS_EN.md) · [changelog](CHANGELOG_EN.md) · [emergency recovery](EMERGENCY_URSUSBOOT_RU.md)
 
 🇷🇺 [Читать по-русски](../README.md) · 🇨🇳 [中文版](README_ZH.md)
 
@@ -45,7 +45,11 @@ That is a router with OpenWrt already installed: the layout is `OPENWRT_UBI`, wh
 
 ## Current development status
 
-The current published PUBLIC TEST is **UrsusFlasher 0.2.71** with pinned **UrsusBoot `0.1.0-alpha5-t71`** for MD and MF. UrsusBoot t68–t71: truthful WebFailsafe diagnostics after the UBI migration, repair of a missing/invalid UBI `fip` via **Restore UrsusBoot** (fip.old preserved), and a canonical MF `ursusboot-update.fip`. Hardware: the full ONE-KEY Vanilla route passed on XG-040G-MD with t71 (factory MAC kept); the fip repair paths are not hardware-tested yet. Since 0.2.67 the installer also strengthens the stock UID-0 bootstrap: install flows can enable FTP through the stock Web UI when a service account is required for root access, while read-only backup does not. The version badge above is populated from the latest GitHub prerelease so the title page does not need a manual version edit for every public test.
+The current published PUBLIC TEST is **UrsusFlasher 0.2.80-dev R2 / test27** with pinned **UrsusBoot `0.1.0-alpha5-t80`** for MD and MF. T80 retires stock-layout OpenWrt as an install/update target when persistent UrsusBoot is present. Existing `OPENWRT_STOCK_LAYOUT` remains detectable only as a recovery/migration source for backup, restore, diagnostics, and migration to OpenWrt UBI. ONE-KEY remains Nokia STOCK → persistent UrsusBoot → Recovery → OpenWrt UBI. **CI/build: PASS. Hardware: partial reports only.** Operators report successful T80 installations from Nokia factory firmware on XG-040G-MD, but the exact R2/test27 package, NAND type and complete logs have not been independently reviewed: **USER-REPORTED SUCCESS / HW EVIDENCE PENDING**. MF, UART backup-r1 and destructive recovery remain **HW_PENDING** until verified on target hardware. Results from older T71 cannot be transferred automatically to T80.
+
+> **Before flashing, set the PC's Ethernet adapter to the static IPv4 address `192.168.1.254` with subnet mask `255.255.255.0` (`/24`).** The router uses `192.168.1.1`. UrsusBoot does not provide a DHCP server; leaving the PC on automatic addressing can prevent the Recovery connection and image transfer from working.
+
+**[Download UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27)** · **[UrsusBoot T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80)** · [Changelog EN](CHANGELOG_EN.md) / [RU](CHANGELOG_RU.md)
 
 TEST59 and TEST60 are revoked for new hardware runs because their split build identity could make ONE-CLICK attempt an unnecessary second FIP write after a direct `mtd0` write/readback had already succeeded.
 
@@ -151,9 +155,6 @@ Unpack the archive and run from its folder:
 | **Manual mode** | `START_EXPERT.cmd` | `./START_EXPERT.sh` |
 
 Python **3.12+** and an Ethernet cable are all you need. No third-party Python packages are required.
-
-> [!IMPORTANT]
-> **Before flashing, set the PC's Ethernet adapter to the static IPv4 address `192.168.1.254` with subnet mask `255.255.255.0` (`/24`).** The router uses `192.168.1.1`. UrsusBoot does not provide a DHCP server; leaving the PC on automatic addressing can prevent the Recovery connection and image transfer from working.
 
 If the task is simple — "install OpenWrt" — run **ONE-CLICK**. If you need something specific: update only the bootloader, take a backup, work out why the router is silent — **EXPERT**.
 

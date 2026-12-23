@@ -18,6 +18,10 @@ on:
       - main
       - feature/ursusboot-modular-airoha
       - claude/lucid-gauss-t0il1g
+      - dev/ursusboot-ws-console-ui
+      - dev/ursusboot-t75-transfer
+      - dev/ursusboot-t75-nand-presets
+      - dev/ursusboot-http-backup-client
     paths:
       - '.github/workflows/md-item4-direct-ubi.yml'
       - 'START_ONECLICK.cmd'
@@ -25,6 +29,11 @@ on:
       - 'START_EXPERT.cmd'
       - 'START_EXPERT.sh'
       - 'ursusflasher/src/**'
+      - 'ursusflasher/tools/selftest_ws_console.py'
+      - 'ursusflasher/tools/selftest_http_backup.py'
+      - 'ursusflasher/tools/selftest_fip_choice.py'
+      - 'ursusflasher/tools/selftest_ram_console.py'
+      - 'docs/NAND_WS_PRESETS_RU.md'
       - 'ursusflasher/tools/selftest_item4_direct_ubi.py'
       - 'ursusflasher/tools/selftest_network_faults.py'
       - 'ursusflasher/tools/selftest_restore_routes.py'
@@ -65,6 +74,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile ursusflasher/src/*.py ursusflasher/tools/selftest_item4_direct_ubi.py ursusflasher/tools/selftest_stock_service_provisioning.py scripts/*.py
+          python3 ursusflasher/tools/selftest_ws_console.py
+          python3 ursusflasher/tools/selftest_http_backup.py
+          python3 ursusflasher/tools/selftest_fip_choice.py
+          python3 ursusflasher/tools/selftest_ram_console.py
           python3 ursusflasher/tools/selftest_item4_direct_ubi.py
           python3 ursusflasher/tools/selftest_network_faults.py
           python3 ursusflasher/tools/selftest_restore_routes.py
