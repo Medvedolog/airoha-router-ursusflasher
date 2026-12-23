@@ -19,18 +19,33 @@ jobs:
       - run: python3 scripts/verify_repo.py
       - run: python3 scripts/build_release.py --out-dir dist
       - run: python3 scripts/verify_release.py dist
-      - name: Fetch pinned UrsusBoot T80 artifacts
+      - name: Fetch pinned UrsusBoot T80 artifacts (Actions or verified Release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p .ursusboot/md .ursusboot/mf
           repo="$(python3 -c 'import json; print(json.load(open("config/URSUSBOOT_PIN.json"))["repo"])')"
           run="$(python3 -c 'import json; print(json.load(open("config/URSUSBOOT_PIN.json"))["build_run"])')"
-          md="$(python3 -c 'import json; print(json.load(open("config/URSUSBOOT_PIN.json"))["artifacts"]["md"]["name"])')"
-          mf="$(python3 -c 'import json; print(json.load(open("config/URSUSBOOT_PIN.json"))["artifacts"]["mf"]["name"])')"
-          gh run download "$run" -R "$repo" -n "$md" -D .ursusboot/md
-          gh run download "$run" -R "$repo" -n "$mf" -D .ursusboot/mf
+          tag="$(python3 -c 'import json; print(json.load(open("config/URSUSBOOT_PIN.json"))["release_tag"])')"
+          for board in md mf; do
+            mkdir -p ".ursusboot/$board"
+            name="$(python3 -c 'import json,sys; print(json.load(open("config/URSUSBOOT_PIN.json"))["artifacts"][sys.argv[1]]["name"])' "$board")"
+            if gh run download "$run" -R "$repo" -n "$name" -D ".ursusboot/$board"; then
+              echo "UrsusBoot $board: pinned Actions artifact downloaded."
+            else
+              echo "UrsusBoot $board: Actions artifact unavailable; use SHA256-pinned GitHub Release."
+              rm -rf ".ursusboot/$board"
+              mkdir -p ".ursusboot/$board"
+              asset="$(python3 -c 'import json,sys; print(json.load(open("config/URSUSBOOT_PIN.json"))["artifacts"][sys.argv[1]]["release_asset"])' "$board")"
+              digest="$(python3 -c 'import json,sys; print(json.load(open("config/URSUSBOOT_PIN.json"))["artifacts"][sys.argv[1]]["archive_sha256"])' "$board")"
+              archive="$RUNNER_TEMP/ursusboot-$board.zip"
+              gh release download "$tag" -R "$repo" -p "$asset" -O "$archive" --clobber
+              echo "$digest  $archive" | sha256sum -c -
+              unzip -q "$archive" -d ".ursusboot/$board"
+            fi
+            test -s ".ursusboot/$board/PROVENANCE.json"
+            test -s ".ursusboot/$board/ursusboot-update.fip"
+          done
       - run: python3 scripts/build_public_release.py --out-dir dist-public --ursusboot-md .ursusboot/md --ursusboot-mf .ursusboot/mf
       - run: python3 scripts/verify_public_release.py dist-public
       - uses: actions/upload-artifact@v4

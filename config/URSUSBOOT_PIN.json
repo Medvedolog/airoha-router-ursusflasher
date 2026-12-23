@@ -2,21 +2,24 @@
   "repo": "Medvedolog/airoha-ursusboot",
   "commit": "e27da4f7dac5d93af26b44ae4b0d60acea2aae74",
   "version": "0.1.0-alpha5-t80",
-  "build_run": 37288451919,
+  "build_run": 50664062407,
   "artifacts": {
     "md": {
-      "id": 11336812011,
+      "id": 17382143548,
       "name": "ursusboot-xg040-md-e27da4f7dac5d93af26b44ae4b0d60acea2aae74",
-      "archive_sha256": "0902df1d9e5fe08dc6effb971156d2b096a1e46f395bd672b1c99767c6ecbb08",
+      "archive_sha256": "87d246d66c0d792f35836e5b5f1d8bebbf288cef7824cb492a517049c76ef1b5",
       "update_fip_size": 503808,
-      "update_fip_sha256": "90716644a2d856542cdab8cf5694f43031c55d8424247fc87cdde130412fdafb"
+      "update_fip_sha256": "e030315bcdce44c6614e9561a1bafd34a878337526040b71d2da30375e58f8c3",
+      "release_asset": "UrsusBoot-0.1.0-alpha5-t80-XG-040G-MD.zip"
     },
     "mf": {
-      "id": 11336517086,
+      "id": 17382662385,
       "name": "ursusboot-xg040-mf-e27da4f7dac5d93af26b44ae4b0d60acea2aae74",
-      "archive_sha256": "d571ef48631a74d679b73ee67d6aedb2aec1fce29704b532f41e554dccde98a9",
-      "update_fip_size": 327027,
-      "update_fip_sha256": "a70d318fece02d7bf24f46dd589dc33ec09c048898a442e5a9686e26f07f432f"
+      "archive_sha256": "d52e6efe132c0a878835f322db9aa14b1f4c871934b0be7b801775277839e8c0",
+      "update_fip_size": 327318,
+      "update_fip_sha256": "7ea0707da35e5e1ebdde4cb2d265c4192fe1f4d2947da1d4dd343f2680e1f1f6",
+      "release_asset": "UrsusBoot-0.1.0-alpha5-t80-XG-040G-MF.zip"
     }
-  }
+  },
+  "release_tag": "v0.1.0-alpha5-t80"
 }
