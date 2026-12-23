@@ -32,7 +32,12 @@ pin = json.loads((ROOT / "config/URSUSBOOT_PIN.json").read_text(encoding="utf-8"
 assert pin["repo"] == "Medvedolog/airoha-ursusboot"
 assert pin["commit"] == "e27da4f7dac5d93af26b44ae4b0d60acea2aae74"
 assert pin["version"] == "0.1.0-alpha5-t80"
-assert pin["build_run"] == 37288451919
+assert pin["build_run"] == 50664062407
+assert pin["release_tag"] == "v0.1.0-alpha5-t80"
+assert pin["artifacts"]["md"]["archive_sha256"] == "87d246d66c0d792f35836e5b5f1d8bebbf288cef7824cb492a517049c76ef1b5"
+assert pin["artifacts"]["mf"]["archive_sha256"] == "d52e6efe132c0a878835f322db9aa14b1f4c871934b0be7b801775277839e8c0"
+assert pin["artifacts"]["md"]["release_asset"] == "UrsusBoot-0.1.0-alpha5-t80-XG-040G-MD.zip"
+assert pin["artifacts"]["mf"]["release_asset"] == "UrsusBoot-0.1.0-alpha5-t80-XG-040G-MF.zip"
 assert pin["artifacts"]["md"]["update_fip_size"] == 503808
 assert pin["artifacts"]["md"]["update_fip_sha256"] == "90716644a2d856542cdab8cf5694f43031c55d8424247fc87cdde130412fdafb"
 assert pin["artifacts"]["mf"]["update_fip_size"] == 327027

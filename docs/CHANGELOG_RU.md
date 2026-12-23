@@ -1,3 +1,9 @@
+# 23 декабря 2026 — восстановлена доступность закреплённых артефактов T80 для CI
+
+- `config/URSUSBOOT_PIN.json`: тот же UrsusBoot `e27da4f7` / `0.1.0-alpha5-t80`, но свежая подтверждённая сборка [Actions 50664062407](https://github.com/Medvedolog/airoha-ursusboot/actions/runs/50664062407), поскольку старый run 37288451919 более не содержит артефактов.
+- CI сначала читает закреплённый Actions-артефакт; после окончания его срока хранения использует постоянные ZIP из [релиза T80](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80) с обязательной проверкой SHA256 перед распаковкой. После распаковки выполняется существующая проверка `PROVENANCE.json` и бинарных компонентов обеих платформ.
+- Замена источника **не обновляет U-Boot и не меняет политику NAND**; только устраняет зависимость CI от временных файлов Actions.
+
 # 0.2.80-dev R2 / test27 — T80, 20 декабря 2026
 
 - **RELEASE / CI PASS.** [UrsusFlasher R2/test27](https://github.com/Medvedolog/airoha-router-ursusflasher/releases/tag/v0.2.80-r2-test27) — последняя опубликованная тестовая сборка. Полный `Ursus-T80-MD-MF-R2-test27.zip` и автономный `UrsusFlasher-0.2.80-dev-R2.zip` содержат необходимые файлы MD/MF. Python 3.12+ требуется на ПК, pip не нужен.
