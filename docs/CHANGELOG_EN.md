@@ -2,7 +2,8 @@
 
 - `config/URSUSBOOT_PIN.json` still pins UrsusBoot source `e27da4f7` / `0.1.0-alpha5-t80`, but now references validated [Actions run 50664062407](https://github.com/Medvedolog/airoha-ursusboot/actions/runs/50664062407), because run 37288451919 no longer has artifacts.
 - Once the refreshed Actions artifacts expire, CI uses the durable ZIPs from the [T80 GitHub Release](https://github.com/Medvedolog/airoha-ursusboot/releases/tag/v0.1.0-alpha5-t80) with an **exact SHA256 check** before extraction. Existing provenance and MD/MF binary checks continue afterward.
-- The fix changes **artifact sourcing only**, not the bootloader code, flash-layout policy, or release identity.
+- Independent inspection of the published ZIP files found **binary differences from the older October pin despite the same source commit**. The December 20 MD `ursusboot-update.fip` is 503808 bytes, SHA256 `e030315bcdce44c6614e9561a1bafd34a878337526040b71d2da30375e58f8c3`; MF is 327318 bytes, SHA256 `7ea0707da35e5e1ebdde4cb2d265c4192fe1f4d2947da1d4dd343f2680e1f1f6`. The pin is now keyed to these verified **20 December 2026 release** bytes. The old and new artifacts must **not** be assumed binary-identical or hardware-equivalent.
+- The change keeps the same U-Boot source and flash-layout policy but **does change the pinned binaries** compared with the October artifact line. Always confirm the exact SHA256 before a hardware write.
 
 # 0.2.80-dev R2 / test27 — UrsusBoot T80 (20 December 2026)
 
